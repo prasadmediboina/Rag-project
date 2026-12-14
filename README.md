@@ -1,69 +1,35 @@
-🚀RAG Project (ChromaDB + Pinecone)
-A Retrieval-Augmented Generation (RAG) system that enhances Large Language Model (LLM) responses using external knowledge sources. This project uses ChromaDB (local) and Pinecone (cloud) for efficient semantic search and retrieval.
+# DocuMind – Advanced Full-Stack RAG
 
-📌 Overview
-This project demonstrates how to build a scalable RAG pipeline:
-Convert documents into embeddings
-Store embeddings in vector databases
-Retrieve relevant context
-Generate accurate answers using LLM
+Production-style Retrieval-Augmented Generation app: upload PDFs/TXT/MD and chat with grounded, cited answers.
 
-🏗️ Architecture
-User Query
-   ↓
-Embedding Model
-   ↓
-Vector DB (ChromaDB / Pinecone)
-   ↓
-Top-K Documents
-   ↓
-LLM (OpenAI / HuggingFace)
-   ↓
-Final Answer
+## Architecture
+```
+Upload → pypdf → sentence-aware chunking (overlap) → bge-small ONNX embeddings → persisted index
+Query → conversational rewrite → Dense (cosine) + BM25 → Reciprocal Rank Fusion
+      → LLM listwise rerank → grounded prompt → streamed answer (SSE) with [n] citations
+```
 
-🛠️ Tech Stack
-Python
-ChromaDB
-Pinecone
-OpenAI / HuggingFace
-LangChain / LlamaIndex (optional)
-FastAPI / Flask
+## Features
+- **Hybrid retrieval** (semantic + keyword) fused with RRF
+- **LLM reranking** with safe fallback to RRF order
+- **Conversational query rewriting** for follow-up questions
+- **Hallucination guardrail**: similarity floor → "not found in documents"
+- **Token streaming (SSE)**, inline citations, per-request latency metrics (retrieve / rerank / TTFT)
+- Rate limiting, upload validation, health check, Dockerized, pytest
+- Provider-agnostic (any OpenAI-compatible API: Groq, OpenAI, OpenRouter)
 
-📂 Project Structure
-rag-project/
-│── data/                # Input documents
-│── chroma_db/           # ChromaDB storage
-│── src/
-│   ├── ingestion.py     # Data loading & chunking
-│   ├── retriever.py     # Vector search logic
-│   ├── generator.py     # LLM response generation
-│   ├── api.py           # API endpoints
-│── requirements.txt
-│── .env
-│── README.md
+## Run locally
+```
+pip install -r requirements.txt
+cp .env.example .env   # add key, then: export $(cat .env | xargs)
+uvicorn app.main:app --reload
+pytest
+```
 
-🐳 Docker Setup for RAG Project
-This project is containerized using Docker to ensure a consistent and portable environment for development and deployment.
+## Deploy on Render
+Push to GitHub → Render → New → Blueprint → select repo → set `LLM_API_KEY` → deploy.
+Note: free tier disk is ephemeral, so the index resets on redeploy (use Qdrant/pgvector for persistence).
 
-📌 Overview
-Using Docker, you can:
-Run the RAG application without installing dependencies locally
-Ensure consistency across different systems
-Easily deploy the applicatio
-
-🏗️ Dockerfile
-Create a Dockerfile in the root directory:
-FROM python:3.10-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY . .
-EXPOSE 8000
-CMD ["uvicorn", "src.api:app", "--host", "0.0.0.0", "--port", "8000"]
-
-⚙️ .dockerignore
-venv/
-__pycache__/
-*.pyc
-.env
-chroma_db/
+## Resume bullets
+- Built a full-stack hybrid RAG system (BM25 + dense embeddings, RRF fusion, LLM reranking) with streamed, cited answers via FastAPI/SSE; deployed with Docker on Render.
+- Reduced hallucinations with a similarity-threshold guardrail and conversational query rewriting; exposed per-stage latency metrics (retrieve/rerank/TTFT).
